@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+{% if not profiles %}
+<div class="card empty-state">
+  <p>No <code>appletv_mgmt</code> profiles configured yet.</p>
+  <p>Set up the integration in Home Assistant first, then come back here.</p>
+</div>
+{% else %}
+
+{% for profile in profiles %}
+{# v0.8.0 — glance-first layout. One full-width status hero (state + daily
+   budget bar + controls), then a two-column grid: insight on the left
+   (category budgets), device controls on the right (TV remote), then
+   requests | activity side by side. All fragment URLs + poll wiring are
+   unchanged from the single-column layout — this is page structure only. #}
+<section class="profile-section">
+  <div class="profile-header">
+    <h2>{{ profile.display_name or profile.id }}</h2>
+    <span class="entity-id">{{ profile.apple_tv_entity_id }}</span>
+    {% if profile.secondary_devices %}
+    {% for dev in profile.secondary_devices %}
+    <span class="entity-id entity-id-secondary" title="Secondary device sharing this budget">+ {{ dev.entity_id }}</span>
+    {% endfor %}
+    {% endif %}
+  </div>
+
+  <!-- Status hero: state + daily budget + controls -->
+  <div class="card status-card"
+       role="status" aria-live="polite" aria-atomic="false"
+       hx-get="{{ base }}/admin/fragments/state/{{ profile.id }}"
+       hx-trigger="load, every {{ refresh_seconds }}s"
+       hx-swap="innerHTML">
+    <div class="empty-state">Loading state…</div>
+  </div>
+
+  <div class="dash-grid{{ '' if profile.tv_shutdown_target else ' dash-grid-single' }}">
+    <div class="dash-col">
+      <!-- Per-category budgets -->
+      <h3 class="section-heading">Today by category</h3>
+      <div class="card"
+           role="status" aria-live="polite" aria-atomic="false"
+           hx-get="{{ base }}/admin/fragments/groups/{{ profile.id }}"
+           hx-trigger="load, every {{ refresh_seconds }}s"
+           hx-swap="innerHTML">
+        <div class="empty-state">Loading categories…</div>
+      </div>
+    </div>
+
+    <div class="dash-col">
+      <!-- TV remote (v0.7.0) — only when the profile has a TV target.
+           The poll filter skips a refresh while the volume slider or source
+           select is focused, so an innerHTML swap can't kill a drag mid-way. -->
+      {# v0.12.0 — Xbox tile. Rendered only when the profile actually has an
+         Xbox secondary device; the fragment returns an empty body otherwise,
+         and the wrapper below hides itself when that happens. #}
+      {% if profile.secondary_devices %}
+      <h3 class="section-heading">Xbox</h3>
+      <div class="card xbox-card"
+           role="status" aria-live="polite" aria-atomic="false"
+           hx-get="{{ base }}/admin/fragments/xbox/{{ profile.id }}"
+           hx-trigger="load, every 15s"
+           hx-swap="innerHTML">
+        <div class="empty-state">Loading Xbox status…</div>
+      </div>
+      {% endif %}
+
+      {% if profile.tv_shutdown_target %}
+      <h3 class="section-heading">TV remote</h3>
+      <div class="card"
+           role="status" aria-live="polite" aria-atomic="false"
+           hx-get="{{ base }}/admin/fragments/tv_remote/{{ profile.id }}"
+           hx-trigger="load, every 15s [!['volume','source'].includes(document.activeElement && document.activeElement.name)]"
+           hx-swap="innerHTML">
+        <div class="empty-state">Loading TV controls…</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="dash-grid">
+    <div class="dash-col">
+      <!-- Pending requests -->
+      <h3 class="section-heading">Pending requests</h3>
+      <div class="card"
+           role="status" aria-live="polite" aria-atomic="false"
+           hx-get="{{ base }}/admin/fragments/requests/{{ profile.id }}"
+           hx-trigger="load, every {{ refresh_seconds }}s"
+           hx-swap="innerHTML">
+        <div class="empty-state">Loading requests…</div>
+      </div>
+    </div>
+
+    <div class="dash-col">
+      <!-- Recent system actions (audit log) -->
+      <h3 class="section-heading">Activity</h3>
+      <div class="card"
+           role="status" aria-live="polite" aria-atomic="false"
+           hx-get="{{ base }}/admin/fragments/actions/{{ profile.id }}"
+           hx-trigger="load, every 15s"
+           hx-swap="innerHTML">
+        <div class="empty-state">Loading activity…</div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endfor %}
+
+{% endif %}
+{% endblock %}

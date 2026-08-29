@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Activity{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>Activity</h2>
+  <p class="page-subtitle">Chronological log of every app session attributed to the Apple TV.</p>
+</div>
+
+{% if not profiles %}
+<div class="card empty-state">No profiles configured.</div>
+{% else %}
+
+<form method="get" action="{{ base }}/admin/activity" class="filter-bar">
+  {% if profiles|length > 1 %}
+  <label for="profile_id">Profile</label>
+  <select name="profile_id" id="profile_id" onchange="this.form.submit()">
+    {% for p in profiles %}
+    <option value="{{ p.id }}" {{ 'selected' if p.id == picked_profile.id else '' }}>
+      {{ p.display_name }}
+    </option>
+    {% endfor %}
+  </select>
+  {% else %}
+  <input type="hidden" name="profile_id" value="{{ picked_profile.id }}">
+  {% endif %}
+
+  <label for="date">Date</label>
+  <a class="day-nav" title="Previous day"
+     href="{{ base }}/admin/activity?profile_id={{ picked_profile.id }}&date={{ prev_date }}">‹</a>
+  <input type="date" name="date" id="date" value="{{ picked_date }}" onchange="this.form.submit()">
+  {% if next_date %}
+  <a class="day-nav" title="Next day"
+     href="{{ base }}/admin/activity?profile_id={{ picked_profile.id }}&date={{ next_date }}">›</a>
+  {% else %}
+  <span class="day-nav day-nav-disabled" title="Already on the latest day">›</span>
+  {% endif %}
+</form>
+
+{% if events %}
+<div class="stat-mini-row">
+  <div class="stat-mini">
+    <div class="stat-mini-value">{{ total_minutes|fmt_minutes }}</div>
+    <div class="stat-mini-label">Total</div>
+  </div>
+  <div class="stat-mini">
+    <div class="stat-mini-value">{{ events|length }}</div>
+    <div class="stat-mini-label">Session{{ '' if events|length == 1 else 's' }}</div>
+  </div>
+  <div class="stat-mini">
+    <div class="stat-mini-value">{{ longest_min|fmt_minutes }}</div>
+    <div class="stat-mini-label">Longest</div>
+  </div>
+  <div class="stat-mini">
+    <div class="stat-mini-value">{{ first_start|fmt_dt }} – {% if last_open %}now{% else %}{{ last_end|fmt_dt }}{% endif %}</div>
+    <div class="stat-mini-label">Active window</div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  {% if not events %}
+  <div class="empty-state">No usage on {{ picked_date|fmt_date }}. Use ‹ › to browse other days.</div>
+  {% else %}
+  <table class="event-table">
+    <thead>
+      <tr>
+        <th>Start</th>
+        <th>End</th>
+        <th>App</th>
+        <th class="num">Duration</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in events %}
+      <tr class="{{ 'event-open' if e.open else '' }}">
+        <td><code>{{ e.started_at|fmt_dt }}</code></td>
+        <td>{% if e.open %}<span class="badge badge-info">live</span>{% else %}<code>{{ e.ended_at|fmt_dt }}</code>{% endif %}</td>
+        <td>
+          <strong title="{{ e.bundle_id }}">{{ e.bundle_id|shorten_bundle }}</strong>
+        </td>
+        <td class="num"><strong>{{ e.duration_minutes|fmt_minutes }}</strong></td>
+        <td class="bar-cell">
+          {% set pct = (e.duration_minutes / total_minutes * 100) if total_minutes else 0 %}
+          <div class="mini-bar"><div class="mini-bar-fill" style="width: {{ pct }}%"></div></div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

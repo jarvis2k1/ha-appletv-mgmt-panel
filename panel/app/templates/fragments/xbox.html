@@ -1,0 +1,48 @@
+{# v0.12.0 — Xbox status tile. Entities come from the profile's
+   secondary_devices; the route renders nothing at all when there is no
+   Xbox, so the card never shows an empty shell. #}
+<div class="xbox-tile">
+
+  <div class="tv-row">
+    <span class="tv-row-label">Console</span>
+    <div class="tv-row-controls">
+      {% if xbox_on %}
+      <span class="badge badge-ok">On</span>
+      {% else %}
+      <span class="badge badge-muted">
+        {{ "Off" if tracker_state in ("not_home", "off") else (tracker_state or "unknown") }}
+      </span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="tv-row">
+    <span class="tv-row-label">Internet</span>
+    <div class="tv-row-controls">
+      {% if net_allowed is none %}
+      <span class="badge badge-muted" title="Switch unavailable">unknown</span>
+      {% elif net_allowed %}
+      <span class="badge badge-ok">Allowed</span>
+      {% else %}
+      <span class="badge badge-block">Blocked</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="tv-row">
+    <span class="tv-row-label">Today</span>
+    <div class="tv-row-controls">
+      <strong>{{ xbox_min }} min</strong>
+      {% if share is not none %}
+      <span class="muted-label">
+        &middot; {{ share }}% of gaming ({{ gaming_used }} min)
+      </span>
+      {% else %}
+      {# Deliberately not "0% of gaming" — with no gaming time the share is
+         undefined, and 0% would read as "the console sat idle". #}
+      <span class="muted-label">&middot; no gaming time yet today</span>
+      {% endif %}
+    </div>
+  </div>
+
+</div>

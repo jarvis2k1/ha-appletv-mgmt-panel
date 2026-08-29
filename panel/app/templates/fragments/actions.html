@@ -1,0 +1,103 @@
+{# Recent system-action audit feed (v0.5.0).
+   Renders one entry per row with an icon, action label, relative
+   timestamp, and a short detail. Shows the last N (default 10).
+   Bypass_attempt entries get a distinctive warning color + count badge. #}
+{% if not actions %}
+<div class="empty-state">No system actions recorded yet.</div>
+{% else %}
+<ul class="action-feed" aria-label="Recent system actions">
+  {% for a in actions %}
+  {% set kind = a.action %}
+  {% set icon = {
+      'enforce_start':    '🛑',
+      'enforce_end':      '✅',
+      'bypass_attempt':   '⚠️',
+      'warn':             '⚡',
+      'decision':         '🗳️',
+      'adult_mode_on':    '👤',
+      'adult_mode_off':   '👤',
+      'extension':        '➕',
+      'limits_changed':   '⚙️',
+      'mode_changed':     '🎚️',
+      'tv_shutdown_target_changed': '📺',
+      'app_started':      '▶️',
+      'app_ended':        '⏹️',
+      'enforce_turn_off_failed': '🚨',
+      'voice_announcement': '🔊',
+    }.get(kind, '•') %}
+  {% set label = {
+      'enforce_start':    'Enforced',
+      'enforce_end':      'Released',
+      'bypass_attempt':   'Bypass attempts',
+      'warn':             'Warning',
+      'decision':         'Request decided',
+      'adult_mode_on':    'Adult mode on',
+      'adult_mode_off':   'Adult mode off',
+      'extension':        'Extension',
+      'limits_changed':   'Limits updated',
+      'mode_changed':     'Mode changed',
+      'tv_shutdown_target_changed': 'TV target changed',
+      'app_started':      'App opened',
+      'app_ended':        'App closed',
+      'enforce_turn_off_failed': 'Turn-off FAILED',
+      'voice_announcement': 'Announcement',
+    }.get(kind, kind) %}
+  {% set kind_class = {
+      'enforce_start':    'kind-block',
+      'enforce_end':      'kind-ok',
+      'bypass_attempt':   'kind-warn-strong',
+      'warn':             'kind-warn',
+      'decision':         'kind-info',
+      'adult_mode_on':    'kind-info',
+      'adult_mode_off':   'kind-info',
+      'extension':        'kind-info',
+      'limits_changed':   'kind-info',
+      'mode_changed':     'kind-info',
+      'tv_shutdown_target_changed': 'kind-info',
+      'app_started':      'kind-app',
+      'app_ended':        'kind-muted',
+      'enforce_turn_off_failed': 'kind-warn-strong',
+      'voice_announcement': 'kind-info',
+    }.get(kind, 'kind-muted') %}
+  {# v0.6.0 — per-row actor chip (spec §3.6). Hidden when null/system
+     to keep older rows clean. Just an icon + title — full label is
+     visible on hover. #}
+  {% set actor_icon = {
+      'switch_entity':  '🔘',
+      'select_entity':  '🎚️',
+      'service':        '⚙️',
+      'rest':           '🌐',
+      'panel':          '🖥️',
+      'options_flow':   '🧩',
+      'companion':      '📱',
+      'automation':     '🤖',
+      'voice_assist':   '🗣️',
+    }.get(a.actor, '') %}
+  <li class="action-row {{ kind_class }}">
+    <span class="action-icon" aria-hidden="true">{{ icon }}</span>
+    <div class="action-body">
+      <div class="action-line">
+        <strong class="action-label">{{ label }}</strong>
+        {% if kind == 'bypass_attempt' and a.count and a.count > 1 %}
+        <span class="badge badge-warn">× {{ a.count }}</span>
+        {% endif %}
+        {% if a.detail %}<span class="action-detail">{{ a.detail }}</span>{% endif %}
+      </div>
+      <div class="action-meta">
+        <time datetime="{{ a.at }}">{{ a.at|time_ago }}</time>
+        {% if a.bundle_id %}
+        <span class="sep">·</span>
+        <code class="action-bundle">{{ a.bundle_id|shorten_bundle }}</code>
+        {% endif %}
+        {% if actor_icon %}
+        <span class="sep">·</span>
+        <span class="actor-chip"
+              title="via {{ a.actor }}"
+              aria-label="via {{ a.actor }}">{{ actor_icon }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

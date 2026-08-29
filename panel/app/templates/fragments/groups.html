@@ -1,0 +1,35 @@
+{% if not groups %}
+<div class="empty-state">No groups configured.</div>
+{% else %}
+<div class="group-list">
+  {% for g in groups %}
+  {% set pct = ((g.used_today_min / g.budget_today_min) * 100) if g.budget_today_min else 0 %}
+  {% set is_current = (g.group == current_group) %}
+  <div class="group-row {{ 'group-current' if is_current else '' }}">
+    <div class="group-meta">
+      <span class="group-name">
+        {{ {'movies': 'Movies', 'tv_shows': 'TV shows', 'gaming': 'Gaming', 'other': 'Other', 'linear_tv': 'Live TV'}.get(g.group, g.group|capitalize) }}
+        {% if is_current %}<span class="badge badge-soft">playing</span>{% endif %}
+      </span>
+      <span class="group-num">
+        <strong>{{ g.used_today_min|fmt_minutes }}</strong>
+        {% if g.budget_today_min %}
+        <span class="muted">/ {{ g.budget_today_min }}m</span>
+        {% if g.remaining_today_min is not none %}
+        <span class="muted-label">({{ g.remaining_today_min|fmt_minutes }} left)</span>
+        {% endif %}
+        {% else %}
+        <span class="muted">no budget</span>
+        {% endif %}
+      </span>
+    </div>
+    {% if g.budget_today_min %}
+    <div class="bar">
+      <div class="bar-fill {{ 'bar-over' if pct >= 100 else ('bar-warn' if pct >= 80 else 'bar-ok') }}"
+           style="width: {{ [pct, 100]|min }}%"></div>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

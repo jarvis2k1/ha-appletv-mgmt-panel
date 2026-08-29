@@ -1,0 +1,223 @@
+{# v0.8.0 — status hero. Full-width banners on top, then a two-side row:
+   left = state + playing + DAILY BUDGET BAR (new), right = controls
+   (quick add + adult mode). All form actions/wiring unchanged from v0.6/0.7. #}
+
+{# v0.6.0 — effective-state-aware banner (spec §3.9). Reads the new
+   status.effective_state from the integration (v0.15.0+). Falls
+   back to the v0.5.2 monitor-only banner when running against an
+   older integration that doesn't emit effective_state. #}
+{% set eff = status.effective_state %}
+{% if eff == 'paused' %}
+<div class="state-banner state-banner-paused" role="status">
+  <strong>Paused</strong> — integration is tracking but not warning
+  or blocking. Use the mode dropdown below to resume.
+</div>
+{% elif eff == 'adult_mode' %}
+<div class="state-banner state-banner-adult" role="status">
+  <strong>Adult mode</strong> active — enforcement bypassed.
+  {% if status.adult_mode_until %}Until <strong>{{ status.adult_mode_until|fmt_dt }}</strong>.{% endif %}
+</div>
+{% elif eff in ('observing', 'observing_warn', 'observing_over_budget') %}
+<div class="state-banner state-banner-monitor" role="status">
+  <strong>Monitor only</strong> — tracking usage but <em>not</em> blocking.
+</div>
+{% elif eff == 'enforcing_failed' %}
+<div class="state-banner state-banner-failed" role="alert"
+     title="Enforcement attempted but the block/turn-off didn't verify. See the activity log for details.">
+  <strong>Couldn't block</strong> — the device may still be playing.
+  <a href="{{ base }}/admin/activity">See activity log →</a>
+</div>
+{% elif eff is none and status.enforcement_enabled is defined and not status.enforcement_enabled %}
+{# Back-compat: pre-v0.15.0 integration didn't emit effective_state. #}
+<div class="state-banner state-banner-monitor" role="status">
+  <strong>Monitor mode</strong> — tracking usage but <em>not</em> blocking.
+</div>
+{% endif %}
+
+<div class="state-row">
+  <div class="state-info">
+    <div class="state-header-row">
+      <div class="badge badge-{{ state_class }}">{{ human_state }}</div>
+      {# v0.6.0 — mode pill (spec §3.9). Clickable, dropdown PATCHes mode.
+         Falls back to "enforced" if integration is pre-v0.15.0. #}
+      {% set current_mode = status.mode or ('enforced' if (status.enforcement_enabled if status.enforcement_enabled is defined else True) else 'monitor_only') %}
+      <form class="mode-pill-form"
+            hx-post="{{ base }}/admin/actions/mode/{{ status.id }}"
+            hx-target="closest .card"
+            hx-swap="innerHTML">
+        <select name="mode" class="mode-pill mode-pill-{{ current_mode }}"
+                onchange="this.form.requestSubmit()"
+                aria-label="Integration mode">
+          <option value="enforced"      {% if current_mode == 'enforced' %}selected{% endif %}>Active</option>
+          <option value="monitor_only"  {% if current_mode == 'monitor_only' %}selected{% endif %}>Monitor only</option>
+          <option value="paused"        {% if current_mode == 'paused' %}selected{% endif %}>Paused</option>
+        </select>
+      </form>
+      {% if status.current_bundle_id %}
+      <div class="current-app">
+        <span class="playing-dot" aria-hidden="true"></span>
+        <strong class="current-app-name">{{ status.current_bundle_id|shorten_bundle }}</strong>
+        {% if status.current_group %}
+        <span class="badge badge-soft">{{ status.current_group }}</span>
+        {% endif %}
+        {% if status.current_session_started_at %}
+        <span class="muted-label">since {{ status.current_session_started_at|fmt_dt }}
+          · {{ status.current_session_duration_min|fmt_minutes }} this session</span>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    {# v0.8.0 — the daily budget bar. The one number a parent glances for.
+       Uses the EFFECTIVE budget (base + today's extensions) so the bar and
+       the numbers can't disagree after a "+30m". #}
+    {% set eff_budget = status.effective_budget_today_min or status.budget_today_min %}
+    {% set day_pct = (((status.used_today_min or 0) / eff_budget) * 100) if eff_budget else 0 %}
+    <div class="daily-budget" aria-label="Daily budget usage">
+      <div class="bar bar-daily">
+        <div class="bar-fill {{ 'bar-over' if day_pct >= 100 else ('bar-warn' if day_pct >= 80 else 'bar-ok') }}"
+             style="width: {{ [day_pct, 100]|min }}%"></div>
+      </div>
+      <div class="usage-line">
+        <span><strong>{{ status.used_today_min|fmt_minutes }}</strong> used</span>
+        <span class="sep">/</span>
+        <span>{{ eff_budget|fmt_minutes }} budget{% if status.extension_minutes_today %} <span class="muted">(incl. +{{ status.extension_minutes_today }}m)</span>{% endif %}</span>
+        <span class="sep">·</span>
+        <span class="{{ 'remaining-none muted' if not status.remaining_today_min else 'remaining-ok' }}">
+          <strong>{{ status.remaining_today_min|fmt_minutes }}</strong> left
+        </span>
+      </div>
+    </div>
+    {% if status.active_quiet_window %}
+    <div class="muted-label">Quiet window active: {{ status.active_quiet_window }}</div>
+    {% endif %}
+  </div>
+
+  <div class="state-actions">
+    {# v0.5.2 — quick extension grants #}
+    <div class="control-block">
+      <div class="control-label">Add minutes</div>
+      <div class="quick-grant">
+        {% for n in [15, 30, 60] %}
+        <form hx-post="{{ base }}/admin/actions/extension/{{ status.id }}"
+              hx-target="closest .card"
+              hx-swap="innerHTML"
+              style="display:inline">
+          <input type="hidden" name="minutes" value="{{ n }}">
+          <button type="submit" class="btn btn-secondary btn-sm">+{{ n }}m</button>
+        </form>
+        {% endfor %}
+        <form hx-post="{{ base }}/admin/actions/extension/{{ status.id }}"
+              hx-target="closest .card"
+              hx-swap="innerHTML"
+              style="display:inline">
+          <input type="hidden" name="minutes" value="-15">
+          <button type="submit" class="btn btn-secondary btn-sm" title="Take 15 min back">−15m</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="control-block">
+      {% if status.adult_mode_active %}
+      <div class="control-label">Adult mode</div>
+      <div class="adult-banner">
+        {% if adult_remaining_human %}
+        <div class="adult-countdown">{{ adult_remaining_human }} left</div>
+        {% endif %}
+        <form hx-post="{{ base }}/admin/actions/adult_mode/{{ status.id }}/disable"
+              hx-target="closest .card"
+              hx-swap="innerHTML">
+          <button type="submit" class="btn btn-secondary">Disable</button>
+        </form>
+      </div>
+      {% else %}
+      {# v0.6.0 — two-tab adult-mode form (spec §3.9 + PO D5).
+         Default tab = duration (the most common case); "Until" tab
+         exposes a datetime-local picker that JS converts to UTC ISO
+         with Z suffix before POST (so the §3.2.1 validator sees a
+         guaranteed-good value). #}
+      <div class="control-label">Adult mode</div>
+      <div class="adult-tabs" role="tablist" aria-label="Adult mode duration mode">
+        <button type="button"
+                class="tab-btn tab-btn-active"
+                onclick="adultTab(this, 'duration-{{ status.id }}')">For</button>
+        <button type="button"
+                class="tab-btn"
+                onclick="adultTab(this, 'until-{{ status.id }}')">Until</button>
+      </div>
+      <form class="adult-form adult-form-duration"
+            id="duration-{{ status.id }}"
+            hx-post="{{ base }}/admin/actions/adult_mode/{{ status.id }}/enable"
+            hx-target="closest .card"
+            hx-swap="innerHTML">
+        <label for="adult-minutes-{{ status.id }}" class="sr-only">Adult mode for</label>
+        <select name="minutes" id="adult-minutes-{{ status.id }}">
+          <option value="30">30 min</option>
+          <option value="60">1 hour</option>
+          <option value="120" selected>2 hours</option>
+          <option value="240">4 hours</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Enable</button>
+      </form>
+      <form class="adult-form adult-form-until is-hidden"
+            id="until-{{ status.id }}"
+            onsubmit="return adultUntilSubmit(this);"
+            hx-post="{{ base }}/admin/actions/adult_mode/{{ status.id }}/enable"
+            hx-target="closest .card"
+            hx-swap="innerHTML">
+        <label for="adult-until-{{ status.id }}" class="sr-only">Adult mode until</label>
+        <input type="datetime-local"
+               id="adult-until-{{ status.id }}"
+               required
+               min=""
+               aria-label="Adult mode until datetime">
+        <input type="hidden" name="until" value="">
+        <button type="submit" class="btn btn-primary">Enable</button>
+      </form>
+      <script>
+        // v0.6.0 — tab toggle + client-side TZ→UTC conversion
+        // (per spec §3.9 — datetime-local returns TZ-naive; we convert
+        // here so the integration's §3.2.1 validator sees a guaranteed
+        // tz-aware ISO string with Z suffix).
+        if (typeof adultTab !== 'function') {
+          window.adultTab = function (btn, formId) {
+            const wrapper = btn.parentElement.parentElement;
+            wrapper.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('tab-btn-active'));
+            btn.classList.add('tab-btn-active');
+            wrapper.querySelectorAll('.adult-form').forEach(f => f.classList.add('is-hidden'));
+            const target = document.getElementById(formId);
+            if (target) target.classList.remove('is-hidden');
+            // Default the picker to "now + 2h" if empty.
+            const localInput = target && target.querySelector('input[type="datetime-local"]');
+            if (localInput && !localInput.value) {
+              const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
+              const pad = n => String(n).padStart(2, '0');
+              localInput.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+              localInput.min = (() => {
+                const now = new Date();
+                return `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+              })();
+            }
+          };
+          window.adultUntilSubmit = function (form) {
+            const localInput = form.querySelector('input[type="datetime-local"]');
+            const hidden = form.querySelector('input[name="until"]');
+            if (!localInput || !hidden) return true;
+            const localStr = localInput.value;
+            if (!localStr) return false;
+            // new Date(localStr) parses in browser-local TZ; toISOString
+            // emits UTC ISO with Z suffix — exactly what the integration
+            // validator wants.
+            try {
+              hidden.value = new Date(localStr).toISOString();
+            } catch {
+              return false;
+            }
+            return true;
+          };
+        }
+      </script>
+      {% endif %}
+    </div>
+  </div>
+</div>

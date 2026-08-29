@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>Analytics</h2>
+  <p class="page-subtitle">Daily, weekly, and monthly viewing patterns. All data from the integration's append-only event log.</p>
+</div>
+
+{% if not profiles %}
+<div class="card empty-state">No profiles configured.</div>
+{% else %}
+
+<form method="get" action="{{ base }}/admin/analytics" class="filter-bar">
+  {% if profiles|length > 1 %}
+  <label for="profile_id">Profile</label>
+  <select name="profile_id" id="profile_id" onchange="this.form.submit()">
+    {% for p in profiles %}
+    <option value="{{ p.id }}" {{ 'selected' if p.id == picked_profile.id else '' }}>{{ p.display_name }}</option>
+    {% endfor %}
+  </select>
+  {% else %}
+  <input type="hidden" name="profile_id" value="{{ picked_profile.id }}">
+  {% endif %}
+
+  <label>Range</label>
+  <div class="range-tabs">
+    {% for opt, label in [('week','7 days'), ('month','30 days'), ('quarter','90 days')] %}
+    <a class="range-tab {{ 'active' if range_str == opt else '' }}"
+       href="{{ base }}/admin/analytics?profile_id={{ picked_profile.id }}&range={{ opt }}">
+      {{ label }}
+    </a>
+    {% endfor %}
+  </div>
+</form>
+
+<!-- Summary stats -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-value">{{ total_min|fmt_minutes }}</div>
+    <div class="stat-label">Total in range</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ avg_min|fmt_minutes }}</div>
+    <div class="stat-label">Daily average</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ days_used }}<span class="stat-suffix">/{{ days }}</span></div>
+    <div class="stat-label">Active days</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value {{ 'stat-value-over' if days_over > 0 else '' }}">{{ days_over }}</div>
+    <div class="stat-label">Days over budget</div>
+  </div>
+</div>
+
+<!-- Daily totals chart -->
+<h3 class="section-heading">Daily totals vs. budget</h3>
+<div class="card">
+  <div class="day-chart {{ 'chart-dense' if days > 7 else '' }}">
+    {% set label_every = 1 if days <= 7 else (3 if days <= 30 else 7) %}
+    {% for d in day_series %}
+    {% set raw = d.minutes %}
+    {% set bar_pct = (raw / max_day_min * 100) if max_day_min else 0 %}
+    {% set budget_pct = (daily_budget / max_day_min * 100) if max_day_min else 0 %}
+    {% set over = daily_budget and raw > daily_budget %}
+    {% set is_today = d.date == date_to %}
+    {% set show_label = (loop.index0 % label_every == 0) or is_today %}
+    <div class="day-col" title="{{ d.date|fmt_date }}: {{ raw|fmt_minutes }} of {{ daily_budget }}m budget">
+      <div class="day-bar-wrap" aria-label="{{ d.date|fmt_date }} {{ raw|fmt_minutes }}">
+        {% if daily_budget %}
+        <div class="day-budget-line" style="bottom: {{ budget_pct }}%"></div>
+        {% endif %}
+        <div class="day-bar
+                    {{ 'day-bar-empty' if raw == 0
+                       else ('day-bar-over' if over
+                             else ('day-bar-warn' if (daily_budget and raw > daily_budget * 0.8)
+                                   else 'day-bar-ok')) }}"
+             style="height: {{ bar_pct }}%"></div>
+      </div>
+      <div class="day-label {{ 'day-label-today' if is_today else '' }}">
+        {% if show_label %}{{ d.date|short_day }}{% else %}&nbsp;{% endif %}
+      </div>
+      <div class="day-value
+                  {{ 'day-value-zero' if raw == 0
+                     else ('day-value-over' if over else '') }}">
+        {% if raw > 0 %}{{ raw|fmt_minutes }}{% else %}—{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="chart-legend">
+    <span class="legend-item"><span class="swatch swatch-ok"></span>under budget</span>
+    <span class="legend-item"><span class="swatch swatch-warn"></span>≥80%</span>
+    <span class="legend-item"><span class="swatch swatch-over"></span>over budget</span>
+    {% if daily_budget %}<span class="legend-item"><span class="swatch swatch-budget-line"></span>budget line ({{ daily_budget }}m)</span>{% endif %}
+  </div>
+</div>
+
+<!-- Top apps -->
+<h3 class="section-heading">Top apps in this range</h3>
+<div class="card">
+  {% if not top_apps %}
+  <div class="empty-state">No app activity recorded in the selected range.</div>
+  {% else %}
+  <ol class="top-app-list">
+    {% for app in top_apps %}
+    {% set pct = (app.minutes / max_app_minutes * 100) if max_app_minutes else 0 %}
+    <li class="top-app-row">
+      <div class="top-app-name">
+        <span class="top-app-rank">{{ loop.index }}</span>
+        <strong>{{ app.bundle_id|shorten_bundle }}</strong>
+        <span class="muted-label">{{ app.bundle_id }}</span>
+      </div>
+      <div class="top-app-bar-cell">
+        <div class="top-app-bar"><div class="top-app-bar-fill" style="width: {{ pct }}%"></div></div>
+      </div>
+      <div class="top-app-min"><strong>{{ app.minutes|fmt_minutes }}</strong></div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</div>
+
+<p class="footer-note muted-label">
+  Range: {{ date_from|fmt_date }} → {{ date_to|fmt_date }} ({{ days }} days).
+  Analytics use the integration's append-only event log; historical data starts when the integration was first installed.
+</p>
+{% endif %}
+{% endblock %}

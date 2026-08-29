@@ -1,0 +1,230 @@
+name: Test
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: write       # for the post-checks commit status (fixes GitHub's
+                        # "Pull request status couldn't be checked" banner,
+                        # which reads the legacy combined-status endpoint
+                        # — empty when only Check Runs are reported).
+  pull-requests: read   # for querying the live merge SHA via the pulls API;
+                        # the event payload's merge_commit_sha can be stale
+                        # by the time the workflow runs (GitHub recomputes
+                        # the merge SHA after the event fires).
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Import + template syntax (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: "pip"
+          cache-dependency-path: panel/requirements/base.txt
+
+      - name: Install panel dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r panel/requirements/base.txt
+
+      - name: Import the FastAPI factory (no HA needed)
+        run: |
+          cd panel
+          python -c "
+          import os, sys
+          # Stub out /data/options.json — addon's normal config source.
+          os.environ.setdefault('OPTIONS_FILE', '/tmp/no_such.json')
+          sys.path.insert(0, '.')
+          from app.main import create_app
+          app = create_app()
+          # FastAPI app should have our routes registered.
+          paths = sorted({r.path for r in app.routes})
+          required = {'/admin', '/admin/limits', '/admin/activity', '/admin/analytics',
+                      '/livez'}
+          missing = required - set(paths)
+          if missing:
+              print(f'app missing required routes: {sorted(missing)}', file=sys.stderr)
+              sys.exit(1)
+          print(f'OK — {len(paths)} routes registered')
+          "
+
+      - name: Validate Jinja template syntax
+        run: |
+          cd panel
+          python -c "
+          from pathlib import Path
+          from jinja2 import Environment, FileSystemLoader, select_autoescape
+          env = Environment(
+              loader=FileSystemLoader('app/templates'),
+              autoescape=select_autoescape(['html']),
+              enable_async=True,
+          )
+          # Register the filters the templates use so .get_template parses.
+          env.filters['fmt_minutes'] = lambda v: str(v)
+          env.filters['fmt_dt'] = lambda v: str(v)
+          env.filters['fmt_date'] = lambda v: str(v)
+          env.filters['short_day'] = lambda v: str(v)
+          env.filters['shorten_bundle'] = lambda v: str(v)
+          env.filters['time_ago'] = lambda v: str(v)
+          tmpl_dir = Path('app/templates')
+          n = 0
+          for p in tmpl_dir.rglob('*.html'):
+              rel = p.relative_to(tmpl_dir).as_posix()
+              env.get_template(rel)  # raises TemplateSyntaxError on bad syntax
+              n += 1
+          print(f'OK — {n} templates parsed')
+          "
+
+  playwright:
+    name: Playwright mock-mode suite (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: panel/requirements/base.txt
+
+      - name: Install panel Python dependencies + uvicorn
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r panel/requirements/base.txt uvicorn
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: tests/playwright/package-lock.json
+
+      - name: Install Playwright Node dependencies
+        run: npm ci
+        working-directory: tests/playwright
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+        working-directory: tests/playwright
+
+      - name: Run Playwright mock-mode suite
+        run: npm test
+        working-directory: tests/playwright
+        env:
+          PANEL_BASE_URL: "http://localhost:8765"
+          MOCK_API_PORT: "8766"
+          PANEL_PORT: "8765"
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: tests/playwright/playwright-report/
+          retention-days: 7
+
+  config-validation:
+    name: panel/config.yaml shape
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyYAML
+        run: pip install pyyaml
+      - name: Validate config.yaml
+        run: |
+          python -c "
+          import sys, yaml
+          c = yaml.safe_load(open('panel/config.yaml'))
+          required = {'name', 'description', 'version', 'slug', 'arch',
+                      'startup', 'boot', 'ingress', 'ingress_port',
+                      'panel_icon', 'panel_admin', 'homeassistant_api'}
+          missing = required - set(c)
+          if missing:
+              print(f'config.yaml missing keys: {sorted(missing)}', file=sys.stderr)
+              sys.exit(1)
+          assert c['slug'] == 'appletv_mgmt_panel'
+          assert c['ingress'] is True
+          # v0.10.0 — deliberately False. HA's ingress gate is binary
+          # (admins-only vs every logged-in user), and neither fits: the panel
+          # controls a child's screen time, so the people who may open it are
+          # not the people who may reconfigure the smart home. The add-on
+          # enforces its own allow-list instead (app/access.py), which also
+          # keeps a child with an HA account out.
+          assert c['panel_admin'] is False, 'panel_admin must stay False; access is gated by allowed_user_ids'
+          assert 'allowed_user_ids' in c.get('options', {}), 'allow-list option missing'
+          assert 'allowed_user_ids' in c.get('schema', {}), 'allow-list schema missing'
+          assert isinstance(c['arch'], list) and {'aarch64', 'amd64'} <= set(c['arch'])
+          print('config.yaml OK — version', c['version'])
+          "
+
+  # Posts a single combined commit status after all the other jobs finish.
+  # GitHub's web-UI banner ("Pull request status couldn't be checked and
+  # may be out of date") reads the legacy combined-status API, NOT the
+  # modern Check Runs. Without this job the combined endpoint stays at
+  # state=pending forever and the banner sticks.
+  #
+  # Posts to BOTH the head SHA and the LIVE merge SHA (queried via the
+  # pulls API at workflow execution time — the event payload's
+  # merge_commit_sha can be stale when GitHub recomputes during the run).
+  commit-status:
+    name: commit status (combined)
+    runs-on: ubuntu-latest
+    needs: [smoke, playwright, config-validation]
+    if: always()
+    steps:
+      - name: Post success / failure to combined status (head + merge)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          OUTCOME: ${{ (needs.smoke.result == 'success' && needs.playwright.result == 'success' && needs.config-validation.result == 'success') && 'success' || 'failure' }}
+        run: |
+          set -e
+          post_status() {
+            local sha="$1"
+            # Reject empty, "null", and anything that's not a 40-char hex
+            # SHA. Guards against the API returning an error JSON body that
+            # we accidentally treat as a SHA.
+            if [ -z "$sha" ] || [ "$sha" = "null" ]; then
+              return 0
+            fi
+            if ! printf '%s' "$sha" | grep -qE '^[0-9a-f]{40}$'; then
+              echo "skip — not a valid sha: $(printf '%s' "$sha" | head -c 60)"
+              return 0
+            fi
+            echo "posting $OUTCOME to $sha"
+            gh api -X POST "repos/${{ github.repository }}/statuses/$sha" \
+              -f "state=$OUTCOME" \
+              -f "context=ci/all checks" \
+              -f "description=smoke + playwright + config (panel)" \
+              -f "target_url=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          }
+          post_status "$HEAD_SHA"
+          # Query the LIVE merge SHA when this is a PR run.
+          if [ -n "$PR_NUMBER" ]; then
+            MERGE_SHA=$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMBER" --jq .merge_commit_sha 2>/dev/null) || MERGE_SHA=""
+            post_status "$MERGE_SHA"
+          fi

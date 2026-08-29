@@ -1,0 +1,88 @@
+{# v0.7.0 — TV remote card. Target = the profile's tv_shutdown_target. #}
+{% if tv_state in ("off", "unavailable", "unknown", None) %}
+<div class="tv-remote tv-remote-off">
+  <span class="badge badge-muted">{{ tv_name }} is {{ tv_state or "unknown" }}</span>
+  <p class="muted-label tv-off-hint">
+    This TV can't be switched on over the network (encrypted Samsung, no
+    Wake-on-LAN) — use the physical remote to turn it on. Controls appear
+    here once it's on.
+  </p>
+</div>
+{% else %}
+<div class="tv-remote">
+
+  <!-- Volume -->
+  <div class="tv-row">
+    <span class="tv-row-label">Volume</span>
+    <div class="tv-row-controls">
+      <button class="btn btn-secondary btn-sm" title="Volume down"
+              hx-post="{{ base }}/admin/actions/tv/{{ profile_id }}/volume_down"
+              hx-target="closest .card" hx-swap="innerHTML">−</button>
+      <form class="tv-vol-form" onsubmit="return false"
+            hx-post="{{ base }}/admin/actions/tv/{{ profile_id }}/volume_set"
+            hx-target="closest .card" hx-swap="innerHTML"
+            hx-trigger="change from:find input">
+        <input type="range" name="volume" min="0" max="100" step="1"
+               value="{{ volume_pct if volume_pct is not none else 0 }}"
+               aria-label="TV volume"
+               oninput="this.closest('.tv-vol-form').querySelector('.tv-vol-pct').textContent = this.value + '%'">
+        <span class="tv-vol-pct">{{ volume_pct if volume_pct is not none else "?" }}%</span>
+      </form>
+      <button class="btn btn-secondary btn-sm" title="Volume up"
+              hx-post="{{ base }}/admin/actions/tv/{{ profile_id }}/volume_up"
+              hx-target="closest .card" hx-swap="innerHTML">+</button>
+      <button class="btn btn-secondary btn-sm {{ 'tv-muted' if is_muted else '' }}"
+              title="{{ 'Unmute' if is_muted else 'Mute' }}"
+              hx-post="{{ base }}/admin/actions/tv/{{ profile_id }}/mute_toggle"
+              hx-target="closest .card" hx-swap="innerHTML">
+        {{ "🔇" if is_muted else "🔊" }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Channel -->
+  <div class="tv-row">
+    <span class="tv-row-label">Channel</span>
+    <div class="tv-row-controls">
+      <button class="btn btn-secondary btn-sm"
+              hx-post="{{ base }}/admin/actions/tv/{{ profile_id }}/channel_down"
+              hx-target="closest .card" hx-swap="innerHTML">CH −</button>
+      <button class="btn btn-secondary btn-sm"
+              hx-post="{{ base }}/admin/actions/tv/{{ profile_id }}/channel_up"
+              hx-target="closest .card" hx-swap="innerHTML">CH +</button>
+      <span class="muted-label">works on the TV tuner source</span>
+    </div>
+  </div>
+
+  <!-- Source -->
+  {% if source_list %}
+  <div class="tv-row">
+    <span class="tv-row-label">Source</span>
+    <div class="tv-row-controls">
+      <form onsubmit="return false"
+            hx-post="{{ base }}/admin/actions/tv/{{ profile_id }}/source"
+            hx-target="closest .card" hx-swap="innerHTML"
+            hx-trigger="change from:find select">
+        <select name="source" aria-label="TV source">
+          {% for s in source_list %}
+          <option value="{{ s }}" {{ "selected" if s == source else "" }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Power -->
+  <div class="tv-row tv-row-power">
+    <span class="tv-row-label">Power</span>
+    <div class="tv-row-controls">
+      <button class="btn btn-danger btn-sm"
+              hx-post="{{ base }}/admin/actions/tv/{{ profile_id }}/off"
+              hx-confirm="Turn off {{ tv_name }}? It can only be turned back on with the physical remote."
+              hx-target="closest .card" hx-swap="innerHTML">Turn off TV</button>
+    </div>
+  </div>
+
+</div>
+{% endif %}

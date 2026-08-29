@@ -1,0 +1,154 @@
+<section class="profile-section">
+  <div class="profile-header">
+    <h3>{{ p.display_name }}</h3>
+    <span class="entity-id">{{ p.apple_tv_entity_id }}</span>
+    <span class="today-badge" title="Today is highlighted in the grid below">
+      Today: <strong>{{ p.today.weekday }}</strong>
+      · budget <strong>{{ p.today.daily_budget_min }}m</strong>
+    </span>
+  </div>
+
+  {% if saved %}
+  <div class="save-flash" role="status">Saved ✓</div>
+  {% endif %}
+
+  <form class="limits-form"
+        hx-patch="{{ base }}/admin/limits/{{ p.profile_id }}"
+        hx-target="closest section"
+        hx-swap="outerHTML">
+
+    <details class="limits-details" open>
+    <summary class="form-section-title">Daily budget (minutes)</summary>
+    <p class="limits-help">Base minutes per day; a per-day cell overrides the base for that weekday.</p>
+    <div class="weekly-grid">
+      <div class="cell cell-label">Total</div>
+      <div class="cell cell-base">
+        <label class="cell-label-mini" for="base-budget-{{ p.profile_id }}">Base</label>
+        <input type="number" min="0" max="1440"
+               id="base-budget-{{ p.profile_id }}"
+               name="daily_budget_min"
+               value="{{ p.daily_budget_min }}">
+      </div>
+      {% for wd in p.weekdays %}
+      {% set override = p.weekday_budgets_min.get(wd) %}
+      {% set today_class = 'cell-today' if wd == p.today.weekday else '' %}
+      <div class="cell cell-day {{ today_class }} {{ 'cell-override' if override is not none else 'cell-inherit' }}">
+        <label class="cell-label-mini" for="wd-budget-{{ p.profile_id }}-{{ wd }}">{{ wd|upper }}</label>
+        <input type="number" min="0" max="1440"
+               id="wd-budget-{{ p.profile_id }}-{{ wd }}"
+               name="weekday_budgets_min[{{ wd }}]"
+               value="{{ override if override is not none else '' }}"
+               placeholder="{{ p.daily_budget_min }}">
+      </div>
+      {% endfor %}
+    </div>
+    <p class="form-help-text">
+      Leave a day blank to inherit the Base value. Numbers are minutes per day.
+    </p>
+    </details>
+
+    <details class="limits-details">
+    <summary class="form-section-title">Per-group budgets (minutes)</summary>
+    <p class="limits-help">Caps per category within the daily budget. 0 = unlimited.</p>
+    {% set all_groups = (p.group_budgets_min.keys()|list) %}
+    {% for wd, og in p.weekday_group_budgets_min.items() %}
+      {% for g in og.keys() %}
+        {% if g not in all_groups %}{% set _ = all_groups.append(g) %}{% endif %}
+      {% endfor %}
+    {% endfor %}
+
+    {% if not all_groups %}
+    <p class="empty-state">No groups configured. Add one via the HA options flow.</p>
+    {% endif %}
+
+    {% for g in all_groups %}
+    <div class="weekly-grid">
+      {# Display label only — input names below keep the raw group key. #}
+      <div class="cell cell-label">{{ {'movies': 'Movies', 'tv_shows': 'TV shows', 'gaming': 'Gaming', 'other': 'Other', 'linear_tv': 'Live TV'}.get(g, g|capitalize) }}</div>
+      <div class="cell cell-base">
+        <label class="cell-label-mini" for="base-grp-{{ p.profile_id }}-{{ g }}">Base</label>
+        <input type="number" min="0" max="1440"
+               id="base-grp-{{ p.profile_id }}-{{ g }}"
+               name="group_budgets[{{ g }}]"
+               value="{{ p.group_budgets_min.get(g, 0) }}">
+      </div>
+      {% for wd in p.weekdays %}
+      {% set override = (p.weekday_group_budgets_min.get(wd) or {}).get(g) %}
+      {% set today_class = 'cell-today' if wd == p.today.weekday else '' %}
+      <div class="cell cell-day {{ today_class }} {{ 'cell-override' if override is not none else 'cell-inherit' }}">
+        <label class="cell-label-mini" for="wd-grp-{{ p.profile_id }}-{{ wd }}-{{ g }}">{{ wd|upper }}</label>
+        <input type="number" min="0" max="1440"
+               id="wd-grp-{{ p.profile_id }}-{{ wd }}-{{ g }}"
+               name="weekday_group_budgets_min[{{ wd }}][{{ g }}]"
+               value="{{ override if override is not none else '' }}"
+               placeholder="{{ p.group_budgets_min.get(g, '') }}">
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    </details>
+
+    <details class="limits-details">
+    <summary class="form-section-title">Quiet windows (bedtime / school hours)</summary>
+    <p class="limits-help">HH:MM-HH:MM[:Label], comma-separated.</p>
+    <p class="form-help-text">
+      Format: <code>HH:MM-HH:MM[:Label]</code>, comma-separated.
+      Example: <code>20:30-07:00:Bedtime, 12:00-14:00:Lunch</code>.
+      A window may cross midnight. A per-day override replaces the base entirely for that day.
+    </p>
+    <div class="quiet-windows-grid">
+      <div class="qw-row">
+        <span class="qw-day-label">Base</span>
+        <input type="text" name="quiet_windows"
+               value="{{ p.quiet_windows_raw }}"
+               placeholder="(none)"
+               class="qw-input">
+      </div>
+      {% for wd in p.weekdays %}
+      {% set override = p.weekday_quiet_windows.get(wd) %}
+      {% set today_class = 'qw-today' if wd == p.today.weekday else '' %}
+      <div class="qw-row {{ today_class }} {{ 'qw-override' if override is not none else 'qw-inherit' }}">
+        <span class="qw-day-label">{{ wd|upper }}</span>
+        <input type="text"
+               name="weekday_quiet_windows[{{ wd }}]"
+               value="{{ override if override is not none else '' }}"
+               placeholder="(inherits base)"
+               class="qw-input">
+      </div>
+      {% endfor %}
+    </div>
+    </details>
+
+    <details class="limits-details">
+    <summary class="form-section-title">Other settings</summary>
+    <p class="limits-help">Adult-mode default, action grace period, and idle grace before a session ends.</p>
+    <div class="misc-grid">
+      <label class="misc-field">
+        <span>Adult-mode default (min)</span>
+        <input type="number" min="1" max="1440"
+               name="adult_mode_duration_min"
+               value="{{ p.adult_mode_duration_min }}">
+      </label>
+      <label class="misc-field">
+        <span>Grace period (sec)</span>
+        <input type="number" min="0" max="600"
+               name="grace_seconds"
+               value="{{ p.grace_seconds }}">
+      </label>
+      <label class="misc-field">
+        <span>Idle grace (min)</span>
+        <input type="number" min="0" max="60"
+               name="idle_grace_minutes"
+               value="{{ p.idle_grace_minutes }}">
+      </label>
+    </div>
+    </details>
+
+    <div class="form-footer">
+      <button type="submit" class="btn btn-primary">Save changes</button>
+      <a class="btn btn-secondary"
+         target="_top"
+         href="{{ p.edit_url_path }}">Edit in HA options flow →</a>
+    </div>
+  </form>
+</section>

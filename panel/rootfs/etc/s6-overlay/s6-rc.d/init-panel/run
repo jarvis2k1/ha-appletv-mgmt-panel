@@ -1,0 +1,2 @@
+#!/command/with-contenv bashio
+bashio::log.info "Init: Apple TV Mgmt Panel"

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Limits{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>Limits</h2>
+  <p class="page-subtitle">
+    Each row shows a setting for every weekday. The <em>Base</em> column
+    is the default — applied to days without an explicit override.
+    Set a day's cell to override; leave it blank to inherit the base.
+    Today is highlighted.
+  </p>
+</div>
+
+{% if not profiles %}
+<div class="card empty-state">No profiles configured.</div>
+{% endif %}
+
+{% for p in profiles %}
+  {% include "fragments/limits_section.html" %}
+{% endfor %}
+{% endblock %}

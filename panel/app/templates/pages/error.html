@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Error{% endblock %}
+
+{% block content %}
+<div class="card error-card">
+  <h2>Couldn't reach the integration</h2>
+  <p><code>{{ error }}</code></p>
+  <p>Check that:</p>
+  <ul>
+    <li>The <code>appletv_mgmt</code> integration is installed and at least one config entry exists</li>
+    <li>If you set an <code>api_key</code> in the integration options, it matches this addon's <code>api_key</code></li>
+    <li>Home Assistant is reachable from this addon (it talks to <code>http://supervisor/core</code>)</li>
+  </ul>
+  <p><a href="{{ base }}/admin">Retry</a></p>
+</div>
+{% endblock %}

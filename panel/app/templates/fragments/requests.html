@@ -1,0 +1,41 @@
+{% if not pending %}
+<div class="empty-state">No pending requests.</div>
+{% else %}
+<ul class="request-list">
+  {% for req in pending %}
+  <li class="request-card">
+    <div class="request-head">
+      <span class="badge badge-info">+{{ req.requested_minutes }}m</span>
+      {% if req.bundle_id %}
+      <code class="request-bundle">{{ req.bundle_id }}</code>
+      {% endif %}
+      <span class="request-time muted">{{ req.requested_at[:16].replace('T', ' ') }}</span>
+    </div>
+    {% if req.reason %}
+    <p class="request-reason">"{{ req.reason }}"</p>
+    {% endif %}
+    <div class="request-actions">
+      <form hx-post="{{ base }}/admin/actions/requests/{{ profile_id }}/{{ req.id }}/approve"
+            hx-target="closest .card"
+            hx-swap="innerHTML"
+            style="display:inline">
+        <button type="submit" class="btn btn-primary">Approve {{ req.requested_minutes }}m</button>
+      </form>
+      <form hx-post="{{ base }}/admin/actions/requests/{{ profile_id }}/{{ req.id }}/approve"
+            hx-target="closest .card"
+            hx-swap="innerHTML"
+            style="display:inline">
+        <input type="hidden" name="minutes" value="{{ (req.requested_minutes / 2)|round|int }}">
+        <button type="submit" class="btn btn-secondary">Approve {{ (req.requested_minutes / 2)|round|int }}m</button>
+      </form>
+      <form hx-post="{{ base }}/admin/actions/requests/{{ profile_id }}/{{ req.id }}/deny"
+            hx-target="closest .card"
+            hx-swap="innerHTML"
+            style="display:inline">
+        <button type="submit" class="btn btn-danger">Deny</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

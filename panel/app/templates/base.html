@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apple TV Mgmt — {% block title %}Dashboard{% endblock %}</title>
+  {# ?v={{ version }} busts the browser/ingress-iframe cache on every release —
+     static assets carry no cache-control, so without this a CSS change ships
+     but the old stylesheet keeps rendering (new classes appear unstyled). #}
+  <link rel="stylesheet" href="{{ base }}/static/css/app.css?v={{ version }}">
+  <script src="{{ base }}/static/js/htmx.min.js?v={{ version }}"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">📺</span>
+          <div>
+            <h1>Apple TV Mgmt</h1>
+            <div class="version">v{{ version }}</div>
+          </div>
+        </div>
+      </div>
+      <nav aria-label="Primary navigation">
+        <a href="{{ base }}/admin" class="nav-link {{ 'active' if page == 'dashboard' else '' }}">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Dashboard
+        </a>
+        <a href="{{ base }}/admin/activity" class="nav-link {{ 'active' if page == 'activity' else '' }}">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Activity
+        </a>
+        <a href="{{ base }}/admin/analytics" class="nav-link {{ 'active' if page == 'analytics' else '' }}">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+          Analytics
+        </a>
+        <a href="{{ base }}/admin/limits" class="nav-link {{ 'active' if page == 'limits' else '' }}">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+          Limits
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <a href="https://github.com/jarvis2k1/ha-appletv-mgmt" target="_blank" rel="noopener">
+          Integration repo
+        </a>
+      </div>
+    </aside>
+    <main class="content" id="main-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <script>
+    // htmx 2.x defaults (responseHandling code "[45]..": swap:false) refuse
+    // to swap 4xx/5xx responses into the DOM. Our action handlers return
+    // error-banner fragments WITH real error status codes (403 CSRF, 422
+    // invalid input, 5xx upstream/network), so without this override every
+    // failed action silently did nothing. Allow those fragments to swap;
+    // isError=false keeps htmx from also logging them as unhandled errors.
+    document.body.addEventListener('htmx:beforeSwap', function (evt) {
+      if (evt.detail.xhr && evt.detail.xhr.status >= 400) {
+        evt.detail.shouldSwap = true;
+        evt.detail.isError = false;
+      }
+    });
+  </script>
+</body>
+</html>

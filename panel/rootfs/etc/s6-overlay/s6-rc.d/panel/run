@@ -1,0 +1,4 @@
+#!/command/with-contenv bashio
+bashio::log.info "Starting Apple TV Mgmt Panel..."
+cd /opt
+exec python3 -m app

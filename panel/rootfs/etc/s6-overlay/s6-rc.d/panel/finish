@@ -1,0 +1,4 @@
+#!/command/execlineb -S0
+foreground { redirfd -w 1 /var/run/s6/container_environment/EXIT_CODE printf "%d" ${1} }
+foreground { s6-svscanctl -t /var/run/s6/services }
+exit 0

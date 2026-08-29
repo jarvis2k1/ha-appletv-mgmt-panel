@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a73e8"/>
+      <stop offset="1" stop-color="#0c4abf"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="24" fill="url(#bg)"/>
+  <!-- TV screen -->
+  <rect x="20" y="22" width="88" height="62" rx="8" fill="url(#screen)" stroke="#cbd5e1" stroke-width="2"/>
+  <!-- play triangle -->
+  <path d="M55 38 L55 68 L80 53 Z" fill="#fff"/>
+  <!-- stand -->
+  <rect x="40" y="86" width="48" height="6" rx="3" fill="#475569"/>
+  <rect x="58" y="92" width="12" height="14" rx="2" fill="#475569"/>
+  <rect x="32" y="106" width="64" height="6" rx="3" fill="#64748b"/>
+  <!-- accent dot bottom-right (parental indicator) -->
+  <circle cx="100" cy="100" r="14" fill="#16a34a" stroke="#0f172a" stroke-width="3"/>
+  <path d="M94 100 L98 104 L106 96" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

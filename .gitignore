@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+*.log
+
+# Claude Code workspace state
+.claude/
+
+# Node + Playwright build/test outputs
+node_modules/
+tests/playwright/test-results/
+tests/playwright/playwright-report/
+tests/playwright/blob-report/
