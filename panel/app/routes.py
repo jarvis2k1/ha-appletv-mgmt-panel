@@ -311,6 +311,10 @@ _BUNDLE_DISPLAY = {
     # v0.9.2 — native TV watching (integration v0.21.0). Kept in sync by hand
     # with the integration's APP_DISPLAY_NAMES.
     "tv.native": "Live TV",
+    # v0.13.0 — TV on a tracked device's input with no app reported, e.g. an
+    # Apple TV game (integration v0.24.0). Without this the fallback showed
+    # the bare last segment, "Input".
+    "tv.input": "Unreported app",
     "com.netflix.Netflix": "Netflix",
     "com.google.ios.youtube": "YouTube",
     "com.disney.disneyplus": "Disney+",

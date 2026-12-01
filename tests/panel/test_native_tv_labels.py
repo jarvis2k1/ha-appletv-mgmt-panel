@@ -18,3 +18,9 @@ def test_other_bundles_still_shorten_as_before():
     assert _shorten_bundle("xbox.console") == "Xbox"
     assert _shorten_bundle("com.netflix.Netflix") == "Netflix"
     assert _shorten_bundle(None) == "—"
+
+
+def test_tv_input_bundle_reads_unreported_app():
+    """Integration v0.24.0 books an Apple TV game (no app reported) as
+    tv.input; the fallback would have shown the bare "Input"."""
+    assert _shorten_bundle("tv.input") == "Unreported app"

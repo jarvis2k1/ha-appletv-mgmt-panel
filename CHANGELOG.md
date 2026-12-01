@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 — label for unreported apps
+
+Integration v0.24.0 books time to `tv.input` when the TV shows the Apple TV's
+(or the console's) input but no app is reported — typically an Apple TV game.
+The dashboard showed it as "Input"; it now reads **"Unreported app"**.
+
 ## 0.12.0 — Xbox status tile
 
 The Xbox is a *secondary* device on the profile: its time is folded into the
