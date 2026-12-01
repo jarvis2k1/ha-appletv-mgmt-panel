@@ -107,6 +107,9 @@ def _form_to_limits_patch(form) -> dict[str, Any]:
     PER_DAY_STRING_DICTS = {"weekday_quiet_windows"}
     STRING_BASES = {"quiet_windows"}
     NUMERIC_GROUP_DICTS = {"group_budgets"}
+    # v0.14.0 — checkbox fields; a hidden "0" precedes the checkbox's "1",
+    # so the LAST value wins.
+    BOOL_BASES = {"single_budget"}
 
     out: dict[str, Any] = {}
 
@@ -118,7 +121,9 @@ def _form_to_limits_patch(form) -> dict[str, Any]:
         brackets = _BRACKET_RE.findall(raw_key)
         val = str(raw_value).strip()
 
-        if head in NUMERIC_BASES and not brackets:
+        if head in BOOL_BASES and not brackets:
+            out[head] = val.lower() in ("1", "true", "on", "yes")
+        elif head in NUMERIC_BASES and not brackets:
             if val == "":
                 raise ValueError(f"{head} is required")
             out[head] = int(val)

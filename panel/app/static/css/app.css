@@ -1494,3 +1494,12 @@ dl.kv dd .badge { margin-right: 4px; }
 @media (max-width: 640px) {
   .stat-mini { flex: 1 1 calc(50% - 5px); }
 }
+
+/* v0.14.0 — "One budget for everything" switch above the category caps. */
+.single-budget-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.5rem;
+  cursor: pointer;
+}

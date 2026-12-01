@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0 — one budget for everything
+
+Limits → Per-group budgets gains **One budget for everything** (needs
+integration v0.25.0). When ticked, the category caps are switched off: only the
+daily budget counts, there are no category warnings, and extra time always goes
+to the daily budget. The caps stay stored for switching back.
+
 ## 0.13.0 — label for unreported apps
 
 Integration v0.24.0 books time to `tv.input` when the TV shows the Apple TV's

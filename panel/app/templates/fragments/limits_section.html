@@ -47,9 +47,27 @@
     </p>
     </details>
 
-    <details class="limits-details">
+    <details class="limits-details" {{ 'open' if not p.single_budget }}>
     <summary class="form-section-title">Per-group budgets (minutes)</summary>
+    {# v0.14.0 — one budget for everything (integration v0.25.0). The hidden
+       "0" is sent when the box is unticked; a ticked box sends "1" after it.
+       Rendered ONLY when the integration reports the field: integrations
+       before v0.25.0 reject unknown keys, so sending it would break Save. #}
+    {% if p.single_budget is defined %}
+    <label class="single-budget-toggle">
+      <input type="hidden" name="single_budget" value="0">
+      <input type="checkbox" name="single_budget" value="1"
+             {{ 'checked' if p.single_budget }}>
+      <strong>One budget for everything</strong>
+    </label>
+    {% endif %}
+    {% if p.single_budget %}
+    <p class="limits-help">Category caps are switched off: only the daily budget
+      counts, and extra time always goes to the daily budget. The caps below are
+      kept for when you switch this off.</p>
+    {% else %}
     <p class="limits-help">Caps per category within the daily budget. 0 = unlimited.</p>
+    {% endif %}
     {% set all_groups = (p.group_budgets_min.keys()|list) %}
     {% for wd, og in p.weekday_group_budgets_min.items() %}
       {% for g in og.keys() %}
